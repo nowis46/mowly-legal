@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Slabilka – nové heslo</title>
+<style>body{font:17px/1.5 system-ui,sans-serif;max-width:420px;margin:48px auto;padding:0 20px;color:#2b2540;background:#FBF6EC}h1{font-size:28px;margin:0 0 8px}
+p{color:#7A7488}input{display:block;width:100%;box-sizing:border-box;font:inherit;height:52px;padding:0 16px;margin:0 0 10px;border:1px solid rgba(43,37,64,.15);border-radius:14px;background:#fff}
+button{width:100%;height:52px;border:0;border-radius:14px;background:#2B2540;color:#FFF8EC;font:inherit;font-weight:700;cursor:pointer}button:disabled{opacity:.6}
+#msg{min-height:22px;margin:4px 0 12px;color:#B9442F}#msg.ok{color:#2F9E6E}</style></head>
+<body>
+<h1>Nové heslo</h1>
+<p>Slabilka: čtení a počty. Zadejte nové heslo k účtu rodiče a pak se s ním přihlaste v aplikaci.</p>
+<form id="f">
+<input id="p1" type="password" autocomplete="new-password" placeholder="Nové heslo (aspoň 8 znaků)" required>
+<input id="p2" type="password" autocomplete="new-password" placeholder="Heslo ještě jednou" required>
+<div id="msg" role="alert"></div>
+<button id="go" type="submit">Uložit heslo</button>
+</form>
+<script>
+// The e-mail link from Supabase ("Zapomenuté heslo?" in the app) opens this page with #access_token=…&type=recovery.
+// The key below is the public (publishable) key that is also inside the app.
+var SB_URL = "https://owxpeokllmpiuqotwoya.supabase.co", SB_KEY = "sb_publishable_NWeT79N7SB4S4WI4BvRG9A_x1tSW5wF";
+var h = {}; location.hash.replace(/^#/, "").split("&").forEach(function (kv) { var p = kv.split("="); if (p[0]) h[p[0]] = decodeURIComponent((p[1] || "").replace(/\+/g, " ")); });
+var msg = document.getElementById("msg"), f = document.getElementById("f");
+if (h.error || !h.access_token) {
+  msg.textContent = h.error_description ? "Odkaz už neplatí. Požádejte v aplikaci o nový (Zapomenuté heslo?)." : "Otevřete tuto stránku odkazem z e-mailu, který vám aplikace poslala.";
+  f.querySelectorAll("input,button").forEach(function (x) { x.disabled = true; });
+}
+history.replaceState(null, "", location.pathname);  // the token does not stay in the address bar
+f.onsubmit = function (e) {
+  e.preventDefault();
+  var a = document.getElementById("p1").value, b = document.getElementById("p2").value, btn = document.getElementById("go");
+  msg.className = "";
+  if (a.length < 8) { msg.textContent = "Heslo musí mít aspoň 8 znaků."; return; }
+  if (a !== b) { msg.textContent = "Hesla se neshodují."; return; }
+  btn.disabled = true; btn.textContent = "Chvilku…";
+  fetch(SB_URL + "/auth/v1/user", { method: "PUT", headers: { apikey: SB_KEY, Authorization: "Bearer " + h.access_token, "Content-Type": "application/json" }, body: JSON.stringify({ password: a }) })
+    .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw j; }); })
+    .then(function () { msg.className = "ok"; msg.textContent = "Hotovo. Teď se v aplikaci Slabilka přihlaste novým heslem."; f.querySelectorAll("input,button").forEach(function (x) { x.disabled = true; }); btn.textContent = "Uloženo"; },
+          function (j) { btn.disabled = false; btn.textContent = "Uložit heslo"; var m = String((j && (j.msg || j.message || j.error_description)) || "");
+            msg.textContent = /same|different/i.test(m) ? "Nové heslo musí být jiné než staré." : /expired|invalid|jwt/i.test(m) ? "Odkaz už neplatí. Požádejte v aplikaci o nový." : "Nepodařilo se. Zkuste to znovu."; });
+};
+</script>
+</body></html>
